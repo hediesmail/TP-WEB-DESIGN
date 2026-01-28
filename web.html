@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hajiawa Wholesale Catalog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;700&display=swap');
+        
+        @font-face {
+            font-family: 'NRT';
+            src: url('https://fonts.cdnfonts.com/s/73952/NRT-Reg.woff') format('woff');
+        }
+
+        body {
+            font-family: 'Noto Sans Arabic', sans-serif;
+            background-color: #f1f5f9;
+            margin: 0;
+            padding-bottom: 250px;
+        }
+
+        @media print {
+            @page { size: A4; margin: 0; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; }
+            .no-print { display: none !important; }
+            #catalog-container { transform: none !important; }
+            .paper-page {
+                margin: 0 !important;
+                box-shadow: none !important;
+                page-break-after: always !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                display: flex !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+
+        #catalog-container {
+            transform-origin: top center;
+            transition: transform 0.2s ease-out;
+            padding-top: 20px;
+        }
+
+        .paper-page {
+            width: 210mm;
+            height: 297mm;
+            margin: 30px auto;
+            background: white; 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .header-section {
+            background-color: #1e3a8a; 
+            color: white;
+            padding: 40px 20px;
+            text-align: center;
+            width: 100%;
+        }
+
+        .content-area {
+            flex-grow: 1;
+            padding: 10mm 15mm;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-height: 0;
+        }
+
+        .product-item {
+            position: relative;
+            border: 2px solid #e2e8f0;
+            border-radius: 25px;
+            padding: 20px;
+            background: #f8fafc; 
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            min-height: 80px;
+            resize: vertical; 
+            overflow: hidden; /* Changed from auto to hidden to prevent scrollbars during resize */
+        }
+
+        .product-item::-webkit-resizer, .image-container::-webkit-resizer {
+            background-color: #cbd5e1;
+            border-radius: 5px;
+        }
+
+        .product-item.full-box {
+            flex-direction: column;
+            text-align: center;
+        }
+
+        .image-wrapper {
+            position: relative;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .image-container {
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            overflow: hidden;
+            position: relative;
+            resize: both; 
+        }
+
+        .image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .footer-section {
+            background-color: #1e3a8a; 
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 13px;
+            width: 100%;
+            margin-top: auto;
+        }
+
+        .kurdish-list { width: 100%; pointer-events: none; } /* prevents accidental text clicks while resizing container */
+        .kurdish-list * { pointer-events: auto; }
+
+        .kurdish-list h2 { font-size: 1.5em; font-weight: bold; margin-bottom: 5px; outline: none; }
+        .kurdish-list ul { list-style: none !important; padding: 0 !important; margin: 0 !important; outline: none; }
+        .kurdish-list li { position: relative; margin-bottom: 4px; font-size: 1em; line-height: 1.4; padding: 0 25px; list-style: none !important; }
+        
+        .align-right li::before { content: '•'; position: absolute; right: 4px; top: 0; font-size: 1.4em; color: currentColor; }
+        .align-left li::before { content: '•'; position: absolute; left: 4px; top: 0; font-size: 1.4em; color: currentColor; }
+        .align-center li::before { display: none; }
+
+        #toolbar {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            padding: 6px 15px;
+            border-radius: 40px;
+            display: none;
+            gap: 10px;
+            z-index: 9999;
+            align-items: center;
+        }
+
+        .controls-bottom {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 12px 25px;
+            border-radius: 30px;
+            box-shadow: 0 5px 30px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 1000;
+            border: 1px solid #ddd;
+            width: max-content;
+        }
+
+        .btn-action {
+            padding: 8px 16px;
+            border-radius: 25px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-sky { background: #0ea5e9; color: white; }
+        .btn-dark { background: #334155; color: white; }
+        .btn-green { background: #10b981; color: white; }
+        .btn-orange { background: #f59e0b; color: white; }
+        .btn-red { background: #ef4444; color: white; }
+        .btn-zoom { background: #f1f5f9; color: #475569; padding: 4px 10px; border: 1px solid #cbd5e1; }
+
+        .item-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            opacity: 0.3;
+            transition: opacity 0.2s;
+        }
+        
+        .product-item:hover .item-controls {
+            opacity: 1;
+        }
+
+        .circle-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        #loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 10001;
+        }
+
+        .color-input { width: 24px; height: 24px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="toolbar" class="no-print">
+        <select onchange="format('fontName', this.value)" class="text-xs border p-1 rounded">
+            <option value="'Noto Sans Arabic'">Noto Sans</option>
+            <option value="'NRT'">NRT Reg</option>
+            <option value="Arial">Arial</option>
+        </select>
+        <select onchange="changeFontSize(this.value)" class="text-xs border p-1 rounded">
+            <option value="">قەبارە</option>
+            <option value="12px">12</option>
+            <option value="16px">16</option>
+            <option value="20px">20</option>
+            <option value="24px">24</option>
+            <option value="32px">32</option>
+            <option value="48px">48</option>
+        </select>
+        <button onclick="format('bold')" class="font-bold px-2 border rounded">B</button>
+        <button onclick="format('justifyRight')" class="px-2 border rounded">R</button>
+        <button onclick="format('justifyCenter')" class="px-2 border rounded">C</button>
+        <button onclick="format('justifyLeft')" class="px-2 border rounded">L</button>
+        <input type="color" oninput="format('foreColor', this.value)" class="w-6 h-6 border-0 p-0 bg-transparent">
+    </div>
+
+    <div id="loading-overlay">
+        <div class="animate-spin rounded-full h-12 w-12 border-4 border-white border-t-transparent mb-4"></div>
+        <p id="loading-text">چاوەڕوان بە...</p>
+    </div>
+
+    <div class="controls-bottom no-print">
+        <div class="flex justify-center items-center gap-2 mb-1">
+            <button onclick="adjustZoom(-0.1)" class="btn-action btn-zoom">−</button>
+            <span id="zoom-label" class="text-xs font-bold text-gray-500 w-12 text-center">100%</span>
+            <button onclick="adjustZoom(0.1)" class="btn-action btn-zoom">+</button>
+            <button onclick="resetZoom()" class="btn-action btn-zoom text-[10px]">Reset</button>
+        </div>
+        <div class="flex justify-center gap-2 items-center">
+            <button onclick="addItem('row')" class="btn-action btn-sky">+ ڕیز (Row)</button>
+            <button onclick="addItem('full')" class="btn-action btn-sky">+ بۆکس (Box)</button>
+            <div class="w-px h-6 bg-gray-200 mx-1"></div>
+            <button onclick="saveToFile()" class="btn-action btn-dark">Backup</button>
+            <button onclick="document.getElementById('importFile').click()" class="btn-action btn-dark">Restore</button>
+            <input type="file" id="importFile" class="hidden" accept=".json" onchange="importFromFile(this)">
+            <div class="w-px h-6 bg-gray-200 mx-1"></div>
+            <button onclick="downloadPNG()" class="btn-action btn-orange">PNG</button>
+            <button onclick="generateHighQualityPDF()" class="btn-action btn-green">PDF</button>
+            <button onclick="resetData()" class="btn-action btn-red">Reset</button>
+        </div>
+        <div class="flex justify-center gap-4 items-center bg-gray-50 px-4 py-2 rounded-full border border-gray-100">
+            <div class="flex items-center gap-1">
+                <span class="text-[10px] font-bold text-gray-400">BRAND</span>
+                <input type="color" id="color-brand" class="color-input" oninput="updateColor('brandColor', this.value)">
+            </div>
+            <div class="flex items-center gap-1">
+                <span class="text-[10px] font-bold text-gray-400">PAGE</span>
+                <input type="color" id="color-page" class="color-input" oninput="updateColor('pageColor', this.value)">
+            </div>
+            <div class="flex items-center gap-1">
+                <span class="text-[10px] font-bold text-gray-400">ITEMS</span>
+                <input type="color" id="color-item" class="color-input" oninput="updateColor('itemColor', this.value)">
+            </div>
+        </div>
+    </div>
+
+    <div id="catalog-container"></div>
+
+    <script>
+        const STORAGE_KEY = 'hajiawa_catalog_v17';
+        let state = {
+            storeName: "جوملەی حاجیئاوا",
+            tagline: "بۆ پێداویستیەکانی دکت",
+            footerLeft: "کوالێتی مسۆگەرە ✓<br>گەیاندنی خێرا 🚚",
+            phone: "0750 221 5759",
+            location: "قەزای حاجیئاوا - جادەی سناعە - سەروو مەدینە بازاڕ",
+            badgeText: "DUCT ACCESSORIES SYSTEM",
+            brandColor: "#1e3a8a",
+            pageColor: "#ffffff",
+            itemColor: "#f8fafc",
+            items: [],
+            zoom: 1.0
+        };
+
+        function init() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) state = JSON.parse(saved);
+            
+            document.getElementById('color-brand').value = state.brandColor || "#1e3a8a";
+            document.getElementById('color-page').value = state.pageColor || "#ffffff";
+            document.getElementById('color-item').value = state.itemColor || "#f8fafc";
+            
+            updateZoomDisplay();
+            render();
+            setupToolbar();
+        }
+
+        function adjustZoom(delta) { 
+            state.zoom = Math.min(Math.max(0.3, state.zoom + delta), 2.0); 
+            updateZoomDisplay(); 
+            save();
+        }
+
+        function resetZoom() { 
+            state.zoom = 1.0; 
+            updateZoomDisplay(); 
+            save();
+        }
+
+        function updateZoomDisplay() {
+            const zoomVal = Math.round(state.zoom * 100);
+            document.getElementById('zoom-label').innerText = `${zoomVal}%`;
+            document.getElementById('catalog-container').style.transform = `scale(${state.zoom})`;
+        }
+
+        function setupToolbar() {
+            document.addEventListener('selectionchange', () => {
+                const sel = window.getSelection();
+                if (sel && !sel.isCollapsed && sel.anchorNode.parentElement.closest('[contenteditable]')) {
+                    document.getElementById('toolbar').style.display = 'flex';
+                }
+            });
+            document.addEventListener('mousedown', (e) => { 
+                if (!e.target.closest('#toolbar') && !e.target.closest('[contenteditable]')) {
+                    document.getElementById('toolbar').style.display = 'none';
+                }
+            });
+        }
+
+        function format(cmd, val = null) { 
+            document.execCommand(cmd, false, val); 
+            save(); 
+        }
+
+        function changeFontSize(size) {
+            if (!size) return;
+            document.execCommand('fontSize', false, '3'); 
+            const fontEls = document.getElementsByTagName('font');
+            for (let el of fontEls) {
+                if (el.size === '3') {
+                    el.removeAttribute('size');
+                    el.style.fontSize = size;
+                }
+            }
+            save();
+        }
+
+        function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+        function updateColor(key, val) { state[key] = val; save(); render(); }
+        
+        function addItem(type) {
+            state.items.push({ 
+                type, 
+                img: '', 
+                imgWidth: type === 'full' ? 200 : 150,
+                imgHeight: type === 'full' ? 200 : 150,
+                itemHeight: type === 'full' ? 320 : 160,
+                textSize: 16,
+                align: 'right',
+                reversed: false,
+                html: `<div class="kurdish-list"><h2>ناوی بەرهەم</h2><ul><li>خاڵی یەکەم</li><li>نرخ: $0</li></ul></div>` 
+            });
+            save(); render();
+        }
+
+        function removeItem(i) { state.items.splice(i, 1); save(); render(); }
+        
+        function toggleAlign(i) {
+            const sequence = ['right', 'center', 'left'];
+            const currentIndex = sequence.indexOf(state.items[i].align || 'right');
+            state.items[i].align = sequence[(currentIndex + 1) % 3];
+            save(); render();
+        }
+
+        function adjustTextSize(i, delta) {
+            state.items[i].textSize = Math.max(8, (state.items[i].textSize || 16) + delta);
+            save(); render();
+        }
+
+        function toggleReverse(i) {
+            state.items[i].reversed = !state.items[i].reversed;
+            save(); render();
+        }
+
+        function updateItem(i, html) { state.items[i].html = html; save(); }
+
+        function handleImage(input, i) {
+            const file = input.files[0]; if (!file) return;
+            const reader = new FileReader(); 
+            reader.onload = (e) => { state.items[i].img = e.target.result; save(); render(); };
+            reader.readAsDataURL(file);
+        }
+
+        // Logic for Resizing
+        let resizeTimeout;
+        function trackResize(el, i, type) {
+            const observer = new ResizeObserver(entries => {
+                for (let entry of entries) {
+                    clearTimeout(resizeTimeout);
+                    resizeTimeout = setTimeout(() => {
+                        if (!state.items[i]) return;
+                        
+                        if (type === 'item') {
+                            const newH = Math.round(entry.contentRect.height);
+                            // Only save if it actually changed significantly to avoid jitter
+                            if (Math.abs(state.items[i].itemHeight - newH) > 2) {
+                                state.items[i].itemHeight = newH;
+                                save();
+                            }
+                        } else if (type === 'image') {
+                            const newW = Math.round(entry.contentRect.width);
+                            const newH = Math.round(entry.contentRect.height);
+                            if (Math.abs(state.items[i].imgWidth - newW) > 2 || Math.abs(state.items[i].imgHeight - newH) > 2) {
+                                state.items[i].imgWidth = newW;
+                                state.items[i].imgHeight = newH;
+                                save();
+                            }
+                        }
+                    }, 100);
+                }
+            });
+            observer.observe(el);
+        }
+
+        function createPage() {
+            const div = document.createElement('div');
+            div.className = 'paper-page';
+            div.style.backgroundColor = state.pageColor;
+            div.innerHTML = `
+                <div class="header-section" style="background-color: ${state.brandColor}">
+                    <h1 class="text-4xl font-bold mb-1" contenteditable="true" onblur="state.storeName=this.innerText;save()">${state.storeName}</h1>
+                    <p class="text-lg opacity-90" contenteditable="true" onblur="state.tagline=this.innerText;save()">${state.tagline}</p>
+                </div>
+                <div class="content-area"></div>
+                <div class="footer-wrapper mt-auto">
+                    <div class="text-center py-2">
+                        <div class="system-badge border-2 rounded-full px-6 py-1 font-bold inline-block" 
+                             style="border-color: ${state.brandColor}; color: ${state.brandColor}" 
+                             contenteditable="true" onblur="state.badgeText=this.innerText;save()">${state.badgeText}</div>
+                    </div>
+                    <div class="footer-section" style="background-color: ${state.brandColor}">
+                        <div class="text-left opacity-80 text-[11px] leading-tight" contenteditable="true" onblur="state.footerLeft=this.innerHTML;save()">${state.footerLeft}</div>
+                        <div class="text-right">
+                            <div class="text-2xl font-bold" contenteditable="true" onblur="state.phone=this.innerText;save()">${state.phone}</div>
+                            <div class="text-[12px]" contenteditable="true" onblur="state.location=this.innerText;save()">${state.location}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            return div;
+        }
+
+        function render() {
+            const container = document.getElementById('catalog-container');
+            container.innerHTML = '';
+            
+            let currentPage = createPage();
+            container.appendChild(currentPage);
+            let currentContent = currentPage.querySelector('.content-area');
+
+            let pageRowCounter = 0;
+            let pageBoxCounter = 0;
+
+            state.items.forEach((item, i) => {
+                const isFullBox = item.type === 'full';
+                
+                // FIXED PAGINATION: Strictly by count.
+                // 3 Boxes per page OR 4 Rows per page.
+                if (isFullBox) {
+                    if (pageBoxCounter >= 3) {
+                        currentPage = createPage();
+                        container.appendChild(currentPage);
+                        currentContent = currentPage.querySelector('.content-area');
+                        pageBoxCounter = 0;
+                        pageRowCounter = 0;
+                    }
+                } else {
+                    if (pageRowCounter >= 4) {
+                        currentPage = createPage();
+                        container.appendChild(currentPage);
+                        currentContent = currentPage.querySelector('.content-area');
+                        pageRowCounter = 0;
+                        pageBoxCounter = 0;
+                    }
+                }
+
+                const alignClass = `align-${item.align || 'right'}`;
+                const reverseClass = item.reversed ? 'flex-row-reverse' : '';
+                
+                const div = document.createElement('div');
+                div.className = `product-item ${isFullBox ? 'full-box' : ''} ${reverseClass} ${alignClass}`;
+                div.style.backgroundColor = state.itemColor;
+                div.style.textAlign = item.align || 'right';
+                div.style.direction = (item.align === 'left') ? 'ltr' : 'rtl';
+                div.style.height = `${item.itemHeight}px`;
+                div.style.fontSize = `${item.textSize || 16}px`;
+
+                div.innerHTML = `
+                    <div class="item-controls no-print">
+                        <button class="circle-btn bg-blue-500" onclick="toggleAlign(${i})" title="Align Text">A</button>
+                        <button class="circle-btn bg-green-600 font-bold" onclick="adjustTextSize(${i}, 2)" title="Increase Font">+</button>
+                        <button class="circle-btn bg-green-600 font-bold" onclick="adjustTextSize(${i}, -2)" title="Decrease Font">-</button>
+                        <button class="circle-btn bg-indigo-500" onclick="toggleReverse(${i})" title="Flip Image/Text">⇄</button>
+                        <button class="circle-btn bg-red-500" onclick="removeItem(${i})" title="Remove">✕</button>
+                    </div>
+                    <div class="image-wrapper">
+                        <div id="img-box-${i}" class="image-container" style="width: ${item.imgWidth}px; height: ${item.imgHeight}px" onclick="if(event.target.closest('.image-container') === event.target) this.querySelector('input').click()">
+                            ${item.img ? `<img src="${item.img}">` : '<span class="text-[10px] text-gray-300">Image</span>'}
+                            <input type="file" class="hidden" onchange="handleImage(this, ${i})">
+                        </div>
+                    </div>
+                    <div class="flex-1 w-full" contenteditable="true" oninput="updateItem(${i}, this.innerHTML)">${item.html}</div>
+                `;
+                
+                currentContent.appendChild(div);
+                
+                if (isFullBox) pageBoxCounter++; else pageRowCounter++;
+
+                // Track Resizing - Manual resize will be saved to state
+                trackResize(div, i, 'item');
+                trackResize(div.querySelector('.image-container'), i, 'image');
+            });
+        }
+
+        async function generateHighQualityPDF() {
+            setLoading(true, "Creating PDF...");
+            try {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const pages = document.querySelectorAll('.paper-page');
+                const originalZoom = state.zoom;
+                document.getElementById('catalog-container').style.transform = 'none';
+
+                for (let i = 0; i < pages.length; i++) {
+                    const canvas = await html2canvas(pages[i], { scale: 3, useCORS: true });
+                    if (i > 0) pdf.addPage();
+                    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+                }
+                pdf.save('Catalog.pdf');
+                document.getElementById('catalog-container').style.transform = `scale(${originalZoom})`;
+            } finally { setLoading(false); }
+        }
+
+        async function downloadPNG() {
+            setLoading(true, "Creating PNG...");
+            const pages = document.querySelectorAll('.paper-page');
+            const originalZoom = state.zoom;
+            document.getElementById('catalog-container').style.transform = 'none';
+
+            for (let i = 0; i < pages.length; i++) {
+                const canvas = await html2canvas(pages[i], { scale: 3 });
+                const a = document.createElement('a');
+                a.download = `Page_${i+1}.png`;
+                a.href = canvas.toDataURL('image/png');
+                a.click();
+            }
+            document.getElementById('catalog-container').style.transform = `scale(${originalZoom})`;
+            setLoading(false);
+        }
+
+        function saveToFile() {
+            const blob = new Blob([JSON.stringify(state)], {type:'application/json'});
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'catalog_backup.json'; a.click();
+        }
+
+        function importFromFile(input) {
+            const reader = new FileReader();
+            reader.onload = (e) => { state = JSON.parse(e.target.result); init(); };
+            reader.readAsText(input.files[0]);
+        }
+
+        function resetData() { if(confirm("Are you sure? All data will be wiped.")) { localStorage.removeItem(STORAGE_KEY); location.reload(); } }
+        function setLoading(s, t) {
+            document.getElementById('loading-overlay').style.display = s ? 'flex' : 'none';
+            document.getElementById('loading-text').innerText = t || "";
+        }
+
+        init();
+    </script>
+</body>
+</html>
